@@ -29,8 +29,12 @@ function RoomRepository(client)
     this.onConfigBonus    = this.onConfigBonus.bind(this);
     this.onKick           = this.onKick.bind(this);
     this.onVote           = this.onVote.bind(this);
-    this.onClientActivity = this.onClientActivity.bind(this);
-    this.forwardEvent     = this.forwardEvent.bind(this);
+    this.onClientActivity   = this.onClientActivity.bind(this);
+    this.forwardEvent       = this.forwardEvent.bind(this);
+    this.onTeamCreate       = this.onTeamCreate.bind(this);
+    this.onTeamRemove       = this.onTeamRemove.bind(this);
+    this.onPlayerTeam       = this.onPlayerTeam.bind(this);
+    this.onConfigTeamMode   = this.onConfigTeamMode.bind(this);
 }
 
 RoomRepository.prototype = Object.create(EventEmitter.prototype);
@@ -60,6 +64,10 @@ RoomRepository.prototype.attachEvents = function()
     this.client.on('vote:new', this.onVote);
     this.client.on('vote:close', this.onVote);
     this.client.on('client:activity', this.onClientActivity);
+    this.client.on('team:create', this.onTeamCreate);
+    this.client.on('team:remove', this.onTeamRemove);
+    this.client.on('player:team', this.onPlayerTeam);
+    this.client.on('room:config:team-mode', this.onConfigTeamMode);
 };
 
 /**
@@ -86,6 +94,10 @@ RoomRepository.prototype.detachEvents = function()
     this.client.off('vote:new', this.onVote);
     this.client.off('vote:close', this.onVote);
     this.client.off('client:activity', this.onClientActivity);
+    this.client.off('team:create', this.onTeamCreate);
+    this.client.off('team:remove', this.onTeamRemove);
+    this.client.off('player:team', this.onPlayerTeam);
+    this.client.off('room:config:team-mode', this.onConfigTeamMode);
 };
 
 /**
@@ -190,6 +202,35 @@ RoomRepository.prototype.createRoom = function(data, clients)
     for (var bonus in data.config.bonuses) {
         if (data.config.bonuses.hasOwnProperty(bonus)) {
             room.config.setBonus(bonus, data.config.bonuses[bonus]);
+        }
+    }
+
+    room.config.setTeamMode(data.config.teamMode);
+
+    if (data.teams) {
+        for (var t = 0; t < data.teams.length; t++) {
+            var teamData = data.teams[t];
+            var team = new Team(teamData.id, teamData.hue);
+
+            team.name = teamData.name;
+            team.color = teamData.color;
+            room.teams.add(team);
+
+            if (teamData.id >= room.nextTeamId) {
+                room.nextTeamId = teamData.id + 1;
+            }
+        }
+    }
+
+    for (var p = 0; p < data.players.length; p++) {
+        if (data.players[p].team !== null) {
+            var teamPlayer = room.players.getById(data.players[p].id);
+            var playerTeam = room.getTeamById(data.players[p].team);
+
+            if (teamPlayer && playerTeam) {
+                teamPlayer.setTeam(data.players[p].team);
+                playerTeam.addPlayer(teamPlayer);
+            }
         }
     }
 
@@ -399,6 +440,50 @@ RoomRepository.prototype.setConfigBonus = function(bonus, callback)
 RoomRepository.prototype.launch = function()
 {
     this.client.addEvent('room:launch');
+};
+
+/**
+ * Create team
+ *
+ * @param {Function} callback
+ */
+RoomRepository.prototype.createTeam = function(callback)
+{
+    this.client.addEvent('room:team:create', {}, callback);
+};
+
+/**
+ * Join team
+ *
+ * @param {Player} player
+ * @param {Number} teamId
+ * @param {Function} callback
+ */
+RoomRepository.prototype.joinTeam = function(player, teamId, callback)
+{
+    this.client.addEvent('room:team:join', {player: player.id, team: teamId}, callback);
+};
+
+/**
+ * Leave team
+ *
+ * @param {Player} player
+ * @param {Function} callback
+ */
+RoomRepository.prototype.leaveTeam = function(player, callback)
+{
+    this.client.addEvent('room:team:leave', {player: player.id}, callback);
+};
+
+/**
+ * Set config team mode
+ *
+ * @param {Boolean} enabled
+ * @param {Function} callback
+ */
+RoomRepository.prototype.setConfigTeamMode = function(enabled, callback)
+{
+    this.client.addEvent('room:config:team-mode', {teamMode: enabled ? true : false}, callback);
 };
 
 // EVENTS:
@@ -674,4 +759,105 @@ RoomRepository.prototype.stop = function()
     this.detachEvents();
     this.playerCache.clear();
     this.setRoom(null, new Collection(), null);
+};
+
+// Team events:
+
+/**
+ * On team create
+ *
+ * @param {Event} e
+ */
+RoomRepository.prototype.onTeamCreate = function(e)
+{
+    var data = e.detail;
+    var team = new Team(data.id, data.hue);
+
+    team.name = data.name;
+    team.color = data.color;
+
+    if (this.room) {
+        this.room.teams.add(team);
+
+        if (data.id >= this.room.nextTeamId) {
+            this.room.nextTeamId = data.id + 1;
+        }
+    }
+
+    this.emit('team:create', {team: team});
+};
+
+/**
+ * On team remove
+ *
+ * @param {Event} e
+ */
+RoomRepository.prototype.onTeamRemove = function(e)
+{
+    var teamId = e.detail;
+
+    if (this.room) {
+        var team = this.room.getTeamById(teamId);
+
+        if (team) {
+            this.room.removeTeam(team);
+        }
+    }
+
+    this.emit('team:remove', {team: teamId});
+};
+
+/**
+ * On player team change
+ *
+ * @param {Event} e
+ */
+RoomRepository.prototype.onPlayerTeam = function(e)
+{
+    var data = e.detail;
+    var player = this.room ? this.room.players.getById(data.player) : null;
+
+    if (player) {
+        var oldTeam = player.team !== null ? this.room.getTeamById(player.team) : null;
+
+        if (oldTeam) {
+            oldTeam.removePlayer(player);
+        }
+
+        player.setTeam(data.team);
+
+        if (data.color) {
+            player.setColor(data.color);
+        }
+
+        if (data.team !== null) {
+            var newTeam = this.room.getTeamById(data.team);
+
+            if (newTeam) {
+                newTeam.addPlayer(player);
+            }
+        }
+
+        this.emit('player:team', {player: player});
+    }
+};
+
+/**
+ * On config team mode
+ *
+ * @param {Event} e
+ */
+RoomRepository.prototype.onConfigTeamMode = function(e)
+{
+    var data = e.detail;
+
+    if (this.room) {
+        this.room.config.setTeamMode(data.teamMode);
+
+        if (!data.teamMode) {
+            this.room.clearTeams();
+        }
+    }
+
+    this.emit('config:team-mode', {teamMode: data.teamMode});
 };

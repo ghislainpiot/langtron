@@ -5,9 +5,11 @@ function BaseRoom(name)
 {
     EventEmitter.call(this);
 
-    this.name    = name;
-    this.players = new Collection([], 'id', true);
-    this.config  = new RoomConfig(this);
+    this.name       = name;
+    this.players    = new Collection([], 'id', true);
+    this.teams      = new Collection([], 'id', true);
+    this.config     = new RoomConfig(this);
+    this.nextTeamId = 1;
 
     this.closeGame = this.closeGame.bind(this);
 }
@@ -79,13 +81,85 @@ BaseRoom.prototype.removePlayer = function(player)
 };
 
 /**
+ * Create a new team
+ *
+ * @return {BaseTeam}
+ */
+BaseRoom.prototype.createTeam = function()
+{
+    var hueIndex = this.teams.count() % BaseTeam.prototype.hues.length;
+    var hue = BaseTeam.prototype.hues[hueIndex];
+    var team = new BaseTeam(this.nextTeamId++, hue);
+
+    this.teams.add(team);
+
+    return team;
+};
+
+/**
+ * Remove a team
+ *
+ * @param {BaseTeam} team
+ *
+ * @return {Boolean}
+ */
+BaseRoom.prototype.removeTeam = function(team)
+{
+    return this.teams.remove(team);
+};
+
+/**
+ * Get team by id
+ *
+ * @param {Number} id
+ *
+ * @return {BaseTeam|null}
+ */
+BaseRoom.prototype.getTeamById = function(id)
+{
+    return this.teams.getById(id);
+};
+
+/**
+ * Clear all teams and reset player teams
+ */
+BaseRoom.prototype.clearTeams = function()
+{
+    this.teams.clear();
+
+    for (var i = this.players.items.length - 1; i >= 0; i--) {
+        this.players.items[i].setTeam(null);
+    }
+};
+
+/**
  * Is ready
  *
  * @return {Boolean}
  */
 BaseRoom.prototype.isReady = function()
 {
-    return !this.game && this.players.count() >= this.minPlayer  && this.players.filter(function () { return !this.ready; }).isEmpty();
+    if (this.game || this.players.count() < this.minPlayer) {
+        return false;
+    }
+
+    if (!this.players.filter(function () { return !this.ready; }).isEmpty()) {
+        return false;
+    }
+
+    if (this.config.teamMode) {
+        if (this.teams.count() < 2) {
+            return false;
+        }
+
+        var unassigned = this.players.filter(function () { return this.team === null; });
+
+        if (!unassigned.isEmpty()) {
+            return false;
+        }
+    }
+
+    return true;
 };
 
 /**
@@ -142,6 +216,7 @@ BaseRoom.prototype.serialize = function(full)
 
     if (full) {
         data.config = this.config.serialize();
+        data.teams = this.teams.map(function () { return this.serialize(); }).items;
     }
 
     return data;

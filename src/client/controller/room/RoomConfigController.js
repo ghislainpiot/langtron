@@ -18,6 +18,7 @@ function RoomConfigController($scope, repository)
     this.setOpen      = this.setOpen.bind(this);
     this.setMaxScore  = this.setMaxScore.bind(this);
     this.setVariable  = this.setVariable.bind(this);
+    this.setTeamMode  = this.setTeamMode.bind(this);
 
     // Hydrating scope
     this.$scope.toggleBonus  = this.toggleBonus;
@@ -25,11 +26,13 @@ function RoomConfigController($scope, repository)
     this.$scope.setOpen      = this.setOpen;
     this.$scope.setMaxScore  = this.setMaxScore;
     this.$scope.setVariable  = this.setVariable;
+    this.$scope.setTeamMode  = this.setTeamMode;
 
     this.repository.on('config:open', this.digestScope);
     this.repository.on('config:max-score', this.digestScope);
     this.repository.on('config:variable', this.digestScope);
     this.repository.on('config:bonus', this.digestScope);
+    this.repository.on('config:team-mode', this.digestScope);
 
     this.$scope.$parent.$watch('room', this.onJoined);
 }
@@ -142,5 +145,17 @@ RoomConfigController.prototype.setVariable = function(variable)
         this.repository.setConfigVariable(variable, this.config.getVariable(variable), function (result) {
             config.setVariable(result.variable, result.value);
         });
+    }
+};
+
+/**
+ * Set team mode
+ *
+ * @param {Boolean} enabled
+ */
+RoomConfigController.prototype.setTeamMode = function(enabled)
+{
+    if (this.repository.amIMaster()) {
+        this.repository.setConfigTeamMode(enabled);
     }
 };

@@ -9,6 +9,7 @@ function BaseRoomConfig(room)
     this.maxScore = null;
     this.open     = true;
     this.password = null;
+    this.teamMode = false;
 
     this.variables = {
         bonusRate: 0
@@ -197,6 +198,20 @@ BaseRoomConfig.prototype.allow = function(password)
 };
 
 /**
+ * Set team mode
+ *
+ * @param {Boolean} enabled
+ *
+ * @return {Boolean}
+ */
+BaseRoomConfig.prototype.setTeamMode = function(enabled)
+{
+    this.teamMode = enabled ? true : false;
+
+    return true;
+};
+
+/**
  * Generate password
  *
  * @return {String}
@@ -224,6 +239,7 @@ BaseRoomConfig.prototype.serialize = function()
         variables: this.variables,
         bonuses: this.bonuses,
         open: this.open,
-        password: this.password
+        password: this.password,
+        teamMode: this.teamMode
     };
 };

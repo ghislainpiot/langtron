@@ -55,6 +55,10 @@ function RoomController($scope, $routeParams, $location, client, repository, pro
     this.onLaunchCancel   = this.onLaunchCancel.bind(this);
     this.launch           = this.launch.bind(this);
     this.start            = this.start.bind(this);
+    this.createTeam       = this.createTeam.bind(this);
+    this.joinTeam         = this.joinTeam.bind(this);
+    this.getTeamColor     = this.getTeamColor.bind(this);
+    this.getTeamName      = this.getTeamName.bind(this);
 
     this.$scope.$on('$destroy', this.leaveRoom);
 
@@ -68,6 +72,10 @@ function RoomController($scope, $routeParams, $location, client, repository, pro
     this.$scope.setName           = this.setName;
     this.$scope.setTouch          = this.setTouch;
     this.$scope.toggleParameters  = this.toggleParameters;
+    this.$scope.createTeam        = this.createTeam;
+    this.$scope.joinTeam          = this.joinTeam;
+    this.$scope.getTeamColor      = this.getTeamColor;
+    this.$scope.getTeamName       = this.getTeamName;
     this.$scope.nameMaxLength     = Player.prototype.maxLength;
     this.$scope.colorMaxLength    = Player.prototype.colorMaxLength;
     this.$scope.hasTouch          = this.hasTouch;
@@ -161,6 +169,10 @@ RoomController.prototype.attachEvents = function()
     this.repository.on('room:config:open', this.onConfigOpen);
     this.repository.on('room:launch:start', this.onLaunchStart);
     this.repository.on('room:launch:cancel', this.onLaunchCancel);
+    this.repository.on('team:create', this.requestDigestScope);
+    this.repository.on('team:remove', this.requestDigestScope);
+    this.repository.on('player:team', this.requestDigestScope);
+    this.repository.on('config:team-mode', this.requestDigestScope);
 
     for (var i = this.room.players.items.length - 1; i >= 0; i--) {
         this.room.players.items[i].on('control:change', this.onControlChange);
@@ -184,6 +196,10 @@ RoomController.prototype.detachEvents = function()
     this.repository.off('room:config:open', this.onConfigOpen);
     this.repository.off('room:launch:start', this.onLaunchStart);
     this.repository.off('room:launch:cancel', this.onLaunchCancel);
+    this.repository.off('team:create', this.requestDigestScope);
+    this.repository.off('team:remove', this.requestDigestScope);
+    this.repository.off('player:team', this.requestDigestScope);
+    this.repository.off('config:team-mode', this.requestDigestScope);
 
     if (this.room) {
         for (var i = this.room.players.items.length - 1; i >= 0; i--) {
@@ -581,4 +597,75 @@ RoomController.prototype.clearLaunchInterval = function()
 RoomController.prototype.toggleParameters = function()
 {
     this.$scope.displayParameters = !this.$scope.displayParameters;
+};
+
+/**
+ * Create a new team
+ */
+RoomController.prototype.createTeam = function()
+{
+    var controller = this;
+
+    this.repository.createTeam(function (result) {
+        if (!result.success) {
+            console.error('Could not create team');
+        }
+        controller.digestScope();
+    });
+};
+
+/**
+ * Join a team
+ *
+ * @param {Player} player
+ */
+RoomController.prototype.joinTeam = function(player)
+{
+    if (!player.local) { return; }
+
+    var controller = this;
+
+    if (player.team) {
+        this.repository.joinTeam(player, player.team, function (result) {
+            if (!result.success) {
+                console.error('Could not join team');
+            }
+            controller.digestScope();
+        });
+    } else {
+        this.repository.leaveTeam(player, function (result) {
+            if (!result.success) {
+                console.error('Could not leave team');
+            }
+            controller.digestScope();
+        });
+    }
+};
+
+/**
+ * Get team color by team id
+ *
+ * @param {Number} teamId
+ *
+ * @return {String}
+ */
+RoomController.prototype.getTeamColor = function(teamId)
+{
+    var team = this.room.teams.getById(teamId);
+
+    return team ? team.color : null;
+};
+
+/**
+ * Get team name by team id
+ *
+ * @param {Number} teamId
+ *
+ * @return {String}
+ */
+RoomController.prototype.getTeamName = function(teamId)
+{
+    var team = this.room.teams.getById(teamId);
+
+    return team ? team.name : '';
 };

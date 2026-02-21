@@ -341,6 +341,62 @@
         }
     }
 
+    .team-panel {
+        margin-bottom: 20px;
+        padding: 15px 0;
+
+        h4 {
+            margin: 0 0 10px 0;
+            font-weight: 400;
+            text-transform: uppercase;
+            color: transparentize($text-color, 0.5);
+        }
+
+        .team-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .team-card {
+            display: inline-block;
+            padding: 8px 16px;
+            border: 3px solid;
+            background: #fff;
+
+            .team-name {
+                font-weight: bold;
+                font-size: 16px;
+            }
+
+            .team-count {
+                font-size: 14px;
+                color: #999;
+                margin-left: 4px;
+            }
+        }
+
+        .btn-new-team {
+            font-size: 14px;
+            padding: 6px 16px;
+        }
+    }
+
+    .col-team {
+        width: 120px;
+
+        .team-select {
+            height: 40px;
+            padding: 5px;
+            font-size: 14px;
+        }
+    }
+
+    .game-mode {
+        margin-bottom: 20px;
+    }
+
     .col-player { width: auto; }
     .col-color { width: 150px; }
     .col-keys { width: 120px; }

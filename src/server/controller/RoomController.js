@@ -40,11 +40,15 @@ function RoomController(room)
         onColor: function (data) { controller.onColor(this, data[0], data[1]); },
         onLeave: function () { controller.onLeave(this); },
         onActivity: function () { controller.onActivity(this); },
+        onTeamCreate: function (data) { controller.onTeamCreate(this, data[0], data[1]); },
+        onTeamJoin: function (data) { controller.onTeamJoin(this, data[0], data[1]); },
+        onTeamLeave: function (data) { controller.onTeamLeave(this, data[0], data[1]); },
 
         onConfigOpen: function (data) { controller.onConfigOpen(this, data[0], data[1]); },
         onConfigMaxScore: function (data) { controller.onConfigMaxScore(this, data[0], data[1]); },
         onConfigVariable: function (data) { controller.onConfigVariable(this, data[0], data[1]); },
         onConfigBonus: function (data) { controller.onConfigBonus(this, data[0], data[1]); },
+        onConfigTeamMode: function (data) { controller.onConfigTeamMode(this, data[0], data[1]); },
         onLaunch: function (data) { controller.onLaunch(this); }
     };
 
@@ -156,6 +160,9 @@ RoomController.prototype.attachEvents = function(client)
     client.on('room:ready', this.callbacks.onReady);
     client.on('room:color', this.callbacks.onColor);
     client.on('room:name', this.callbacks.onName);
+    client.on('room:team:create', this.callbacks.onTeamCreate);
+    client.on('room:team:join', this.callbacks.onTeamJoin);
+    client.on('room:team:leave', this.callbacks.onTeamLeave);
     client.on('players:clear', this.onPlayersClear);
 };
 
@@ -176,6 +183,9 @@ RoomController.prototype.detachEvents = function(client)
     client.removeListener('room:ready', this.callbacks.onReady);
     client.removeListener('room:color', this.callbacks.onColor);
     client.removeListener('room:name', this.callbacks.onName);
+    client.removeListener('room:team:create', this.callbacks.onTeamCreate);
+    client.removeListener('room:team:join', this.callbacks.onTeamJoin);
+    client.removeListener('room:team:leave', this.callbacks.onTeamLeave);
     client.removeListener('players:clear', this.onPlayersClear);
 };
 
@@ -187,6 +197,21 @@ RoomController.prototype.detachEvents = function(client)
 RoomController.prototype.removePlayer = function(player)
 {
     var client = player.client;
+
+    if (player.team !== null) {
+        var team = this.room.getTeamById(player.team);
+
+        if (team) {
+            team.removePlayer(player);
+
+            if (team.players.count() === 0) {
+                this.room.removeTeam(team);
+                this.socketGroup.addEvent('team:remove', team.id);
+            }
+        }
+
+        player.setTeam(null);
+    }
 
     if (this.room.removePlayer(player) && client) {
         client.players.remove(player);
@@ -228,6 +253,7 @@ RoomController.prototype.setRoomMaster = function(client)
         this.roomMaster.on('room:config:max-score', this.callbacks.onConfigMaxScore);
         this.roomMaster.on('room:config:variable', this.callbacks.onConfigVariable);
         this.roomMaster.on('room:config:bonus', this.callbacks.onConfigBonus);
+        this.roomMaster.on('room:config:team-mode', this.callbacks.onConfigTeamMode);
         this.roomMaster.on('room:launch', this.callbacks.onLaunch);
         this.socketGroup.addEvent('room:master', {client: client.id});
     }
@@ -245,6 +271,7 @@ RoomController.prototype.removeRoomMaster = function()
         this.roomMaster.removeListener('room:config:max-score', this.callbacks.onConfigMaxScore);
         this.roomMaster.removeListener('room:config:variable', this.callbacks.onConfigVariable);
         this.roomMaster.removeListener('room:config:bonus', this.callbacks.onConfigBonus);
+        this.roomMaster.removeListener('room:config:team-mode', this.callbacks.onConfigTeamMode);
         this.roomMaster.removeListener('room:launch', this.callbacks.onLaunch);
         this.roomMaster = null;
         this.nominateRoomMaster();
@@ -478,6 +505,14 @@ RoomController.prototype.onColor = function(client, data, callback)
 
     if (!player) {
         return callback({success: false});
+    }
+
+    if (this.room.config.teamMode && player.team !== null) {
+        var team = this.room.getTeamById(player.team);
+
+        if (team && !BaseTeam.prototype.validateTeamColor(color, team.hue)) {
+            return callback({success: false, color: player.color});
+        }
     }
 
     if (player.setColor(color)) {
@@ -734,4 +769,143 @@ RoomController.prototype.onVoteNew = function(kickVote)
 RoomController.prototype.onVoteClose = function(kickVote)
 {
     this.socketGroup.addEvent('vote:close', kickVote.serialize());
+};
+
+// Team events:
+
+/**
+ * On team create
+ *
+ * @param {SocketClient} client
+ * @param {Object} data
+ * @param {Function} callback
+ */
+RoomController.prototype.onTeamCreate = function(client, data, callback)
+{
+    if (!this.room.config.teamMode) {
+        return callback({success: false, error: 'Team mode is not enabled.'});
+    }
+
+    if (this.room.game) {
+        return callback({success: false, error: 'Game already started.'});
+    }
+
+    var team = this.room.createTeam();
+
+    callback({success: true, team: team.serialize()});
+    this.socketGroup.addEvent('team:create', team.serialize());
+};
+
+/**
+ * On team join
+ *
+ * @param {SocketClient} client
+ * @param {Object} data
+ * @param {Function} callback
+ */
+RoomController.prototype.onTeamJoin = function(client, data, callback)
+{
+    if (!this.room.config.teamMode) {
+        return callback({success: false, error: 'Team mode is not enabled.'});
+    }
+
+    var player = client.players.getById(data.player);
+
+    if (!player) {
+        return callback({success: false, error: 'Unknown player.'});
+    }
+
+    var team = this.room.getTeamById(data.team);
+
+    if (!team) {
+        return callback({success: false, error: 'Unknown team.'});
+    }
+
+    var oldTeam = player.team !== null ? this.room.getTeamById(player.team) : null;
+
+    if (oldTeam) {
+        oldTeam.removePlayer(player);
+
+        if (oldTeam.players.count() === 0) {
+            this.room.removeTeam(oldTeam);
+            this.socketGroup.addEvent('team:remove', oldTeam.id);
+        }
+    }
+
+    player.setTeam(team.id);
+    team.addPlayer(player);
+
+    var newColor = BaseTeam.prototype.getRandomTeamColor(team.hue);
+    player.setColor(newColor);
+
+    callback({success: true, team: team.id, color: player.color});
+    this.socketGroup.addEvent('player:team', {
+        player: player.id,
+        team: team.id,
+        color: player.color
+    });
+};
+
+/**
+ * On team leave
+ *
+ * @param {SocketClient} client
+ * @param {Object} data
+ * @param {Function} callback
+ */
+RoomController.prototype.onTeamLeave = function(client, data, callback)
+{
+    var player = client.players.getById(data.player);
+
+    if (!player) {
+        return callback({success: false, error: 'Unknown player.'});
+    }
+
+    if (player.team === null) {
+        return callback({success: false, error: 'Player is not in a team.'});
+    }
+
+    var team = this.room.getTeamById(player.team);
+
+    if (team) {
+        team.removePlayer(player);
+
+        if (team.players.count() === 0) {
+            this.room.removeTeam(team);
+            this.socketGroup.addEvent('team:remove', team.id);
+        }
+    }
+
+    player.setTeam(null);
+
+    callback({success: true});
+    this.socketGroup.addEvent('player:team', {
+        player: player.id,
+        team: null,
+        color: player.color
+    });
+};
+
+/**
+ * On config team mode
+ *
+ * @param {SocketClient} client
+ * @param {Object} data
+ * @param {Function} callback
+ */
+RoomController.prototype.onConfigTeamMode = function(client, data, callback)
+{
+    var success = this.isRoomMaster(client) && this.room.config.setTeamMode(data.teamMode);
+
+    callback({success: success, teamMode: this.room.config.teamMode});
+
+    if (success) {
+        if (!this.room.config.teamMode) {
+            this.room.clearTeams();
+        }
+
+        this.socketGroup.addEvent('room:config:team-mode', {
+            teamMode: this.room.config.teamMode
+        });
+    }
 };

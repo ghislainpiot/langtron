@@ -11,6 +11,7 @@ function BaseAvatar(player)
     this.name            = player.name;
     this.color           = player.color;
     this.player          = player;
+    this.team            = player.team;
     this.x               = 0;
     this.y               = 0;
     this.trail           = new Trail(this);
@@ -91,6 +92,18 @@ BaseAvatar.prototype.directionInLoop = true;
 BaseAvatar.prototype.equal = function(avatar)
 {
     return this.id === avatar.id;
+};
+
+/**
+ * Same team
+ *
+ * @param {Avatar} avatar
+ *
+ * @return {Boolean}
+ */
+BaseAvatar.prototype.sameTeam = function(avatar)
+{
+    return this.team !== null && this.team === avatar.team;
 };
 
 /**
@@ -412,6 +425,7 @@ BaseAvatar.prototype.serialize = function()
         id: this.id,
         name: this.name,
         color: this.color,
-        score: this.score
+        score: this.score,
+        team: this.team
     };
 };

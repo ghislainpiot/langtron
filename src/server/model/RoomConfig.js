@@ -57,6 +57,27 @@ RoomConfig.prototype.setOpen = function(open)
 };
 
 /**
+ * Set team mode
+ *
+ * @param {Boolean} enabled
+ *
+ * @return {Boolean}
+ */
+RoomConfig.prototype.setTeamMode = function(enabled)
+{
+    var changed = this.teamMode !== (enabled ? true : false);
+
+    if (changed) {
+        BaseRoomConfig.prototype.setTeamMode.call(this, enabled);
+        this.emit('room:config:team-mode', {room: this.room, teamMode: this.teamMode});
+
+        return true;
+    }
+
+    return false;
+};
+
+/**
  * Get available bonuses
  *
  * @return {Array}

@@ -31,6 +31,10 @@ BonusEnemy.prototype.affect = 'enemy';
  */
 BonusEnemy.prototype.getTarget = function(avatar, game)
 {
+    if (game.teamMode && avatar.team !== null) {
+        return game.avatars.filter(function () { return this.alive && this.team !== avatar.team; }).items;
+    }
+
     return game.avatars.filter(function () { return this.alive && !this.equal(avatar); }).items;
 };
 

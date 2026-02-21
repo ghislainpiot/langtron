@@ -319,8 +319,31 @@ GameRepository.prototype.onRoundNew = function(e)
  */
 GameRepository.prototype.onRoundEnd = function(e)
 {
+    var data = e.detail;
+
     this.game.endRound();
-    this.game.roundWinner = e.detail ? this.game.avatars.getById(e.detail) : null;
+
+    if (data && typeof(data) === 'object') {
+        this.game.roundWinner = data.winner ? this.game.avatars.getById(data.winner) : null;
+
+        if (data.winnerTeam && this.game.teamMode) {
+            this.game.roundWinnerTeam = this.game.teams ? this.game.teams.getById(data.winnerTeam) : null;
+        }
+
+        if (data.teams && this.game.teams) {
+            for (var i = data.teams.length - 1; i >= 0; i--) {
+                var teamData = data.teams[i];
+                var team = this.game.teams.getById(teamData.id);
+
+                if (team) {
+                    team.score = teamData.score;
+                }
+            }
+        }
+    } else {
+        this.game.roundWinner = data ? this.game.avatars.getById(data) : null;
+    }
+
     this.emit('round:end');
 };
 

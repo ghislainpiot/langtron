@@ -18,6 +18,7 @@ function BaseGame(room)
     this.started      = false;
     this.bonusManager = new BonusManager(this, room.config.getBonuses(), room.config.getVariable('bonusRate'));
     this.inRound      = false;
+    this.teamMode     = room.config.teamMode;
 
     this.start    = this.start.bind(this);
     this.stop     = this.stop.bind(this);

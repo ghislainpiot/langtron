@@ -502,7 +502,18 @@ GameController.prototype.onRoundNew = function(data)
  */
 GameController.prototype.onRoundEnd = function(data)
 {
-    this.socketGroup.addEvent('round:end', data.winner ? data.winner.id : null);
+    var roundEndData = {
+        winner: data.winner ? data.winner.id : null,
+        winnerTeam: data.winnerTeam ? data.winnerTeam.id : null
+    };
+
+    if (this.game.teamMode) {
+        roundEndData.teams = this.game.teams.map(function () {
+            return {id: this.id, score: this.score};
+        }).items;
+    }
+
+    this.socketGroup.addEvent('round:end', roundEndData);
 };
 
 /**

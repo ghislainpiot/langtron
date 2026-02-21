@@ -39,12 +39,25 @@
                     Activate the touch controls!
                 </button>
             </div>
+
+            <div ng-if="room.config.teamMode" class="team-panel">
+                <h4>Teams</h4>
+                <div class="team-list">
+                    <div ng-repeat="team in room.teams.items track by team.id" class="team-card" style="border-color: {{ team.color }};">
+                        <span class="team-name" style="color: {{ team.color }};">{{ team.name }}</span>
+                        <span class="team-count">({{ team.players.count() }})</span>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-default btn-new-team" ng-click="createTeam()">+ New Team</button>
+            </div>
+
             <table class="room-players table v-align-middle">
                 <thead>
                     <tr>
                         <th class="col-remove"></th>
                         <th class="col-icon"></th>
                         <th class="col-player">Name</th>
+                        <th ng-if="room.config.teamMode" class="col-team">Team</th>
                         <th class="col-color">Color</th>
                         <th class="col-keys">Controls</th>
                         <th class="col-ready">Ready?</th>
@@ -67,6 +80,11 @@
                         </td>
                         <td class="col-player">
                             <input type="text" ng-model="player.name" ng-blur="setName(player)" class="form-control player-name" name="name" maxlength="{{ ::nameMaxLength }}" />
+                        </td>
+                        <td ng-if="room.config.teamMode" class="col-team">
+                            <select ng-model="player.team" ng-change="joinTeam(player)" ng-options="team.id as team.name for team in room.teams.items" class="form-control team-select">
+                                <option value="">-- Pick --</option>
+                            </select>
                         </td>
                         <td class="col-color">
                             <input type="text" colorpicker="hex" colorpicker-position="right" ng-model="player.color" ng-blur="setColor(player)" class="form-control player-color" name="color" placeholder="#CCCCCC" style="border-color: {{ player.color }};" maxlength="{{ ::colorMaxLength }}" />
@@ -101,6 +119,9 @@
                         </td>
                         <td class="col-player">
                             <p class="player-name">{{ player.name }}</p>
+                        </td>
+                        <td ng-if="room.config.teamMode" class="col-team">
+                            <span ng-if="player.team" style="color: {{ getTeamColor(player.team) }};">{{ getTeamName(player.team) }}</span>
                         </td>
                         <td class="col-color">
                             <span class="line-color-preview" style="background-color: {{ player.color }};"></span>

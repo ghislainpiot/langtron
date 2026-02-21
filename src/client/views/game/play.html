@@ -91,12 +91,21 @@
                             <button ng-click="backToRoom()" type="button" class="btn btn-hero btn-back-to-room">
                                 Back to the room
                             </button>
-                            <table class="table table-hover recap">
+                            <table ng-if="!game.teamMode" class="table table-hover recap">
                                 <tbody>
                                     <tr ng-repeat="avatar in ::avatars track by avatar.id">
                                         <td class="rank">{{ ::($index+1) }}</td>
                                         <td class="name"><span style="color: {{ ::avatar.player.color }}">{{ ::avatar.name }}</span></td>
                                         <td class="points"><strong>{{ ::avatar.score }}</strong> points</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <table ng-if="game.teamMode && game.teams" class="table table-hover recap">
+                                <tbody>
+                                    <tr ng-repeat="team in game.teams.items track by team.id" class="team-recap-row">
+                                        <td class="rank">{{ $index+1 }}</td>
+                                        <td class="name"><span style="color: {{ team.color }}">{{ team.name }}</span></td>
+                                        <td class="points"><strong>{{ team.score }}</strong> points</td>
                                     </tr>
                                 </tbody>
                             </table>

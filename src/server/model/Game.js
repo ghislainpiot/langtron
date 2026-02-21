@@ -7,13 +7,23 @@ function Game(room)
 {
     BaseGame.call(this, room);
 
-    this.world        = new World(this.size);
-    this.deaths       = new Collection([], 'id');
-    this.controller   = new GameController(this);
-    this.bonusStack   = new GameBonusStack(this);
-    this.roundWinner  = null;
-    this.gameWinner   = null;
-    this.deathInFrame = false;
+    this.world           = new World(this.size);
+    this.deaths          = new Collection([], 'id');
+    this.controller      = new GameController(this);
+    this.bonusStack      = new GameBonusStack(this);
+    this.roundWinner     = null;
+    this.roundWinnerTeam = null;
+    this.gameWinner      = null;
+    this.gameWinnerTeam  = null;
+    this.deathInFrame    = false;
+    this.teamMode        = room.config.teamMode;
+    this.teams           = new Collection([], 'id', true);
+
+    if (this.teamMode) {
+        for (var t = room.teams.items.length - 1; t >= 0; t--) {
+            this.teams.add(new Team(room.teams.items[t].id, room.teams.items[t].hue));
+        }
+    }
 
     this.onPoint = this.onPoint.bind(this);
 
@@ -88,7 +98,11 @@ Game.prototype.update = function(step)
  */
 Game.prototype.kill = function(avatar, killer, score) {
     avatar.die(killer);
-    avatar.addScore(score);
+
+    if (!this.teamMode) {
+        avatar.addScore(score);
+    }
+
     this.deaths.add(avatar);
     this.deathInFrame = true;
 };
@@ -127,10 +141,28 @@ Game.prototype.isWon = function()
     var present = this.getPresentAvatars().count();
 
     if (present <= 0) { return true; }
+
+    if (this.teamMode) {
+        var maxScore = this.maxScore;
+        var winners = this.teams.filter(function () { return this.score >= maxScore; });
+
+        if (winners.count() === 0) {
+            return null;
+        }
+
+        if (winners.count() === 1) {
+            return winners.getFirst();
+        }
+
+        winners.sort(function (a, b) { return a.score > b.score ? -1 : (a.score < b.score ? 1 : 0); });
+
+        return winners.items[0].score === winners.items[1].score ? null : winners.getFirst();
+    }
+
     if (this.avatars.count() > 1 && present <= 1) { return true; }
 
-    var maxScore = this.maxScore,
-        players = this.avatars.filter(function () { return this.present && this.score >= maxScore; });
+    var ffaMaxScore = this.maxScore,
+        players = this.avatars.filter(function () { return this.present && this.score >= ffaMaxScore; });
 
     if (players.count() === 0) {
         return null;
@@ -174,19 +206,33 @@ Game.prototype.checkRoundEnd = function()
         return;
     }
 
-    var alive = false;
+    if (this.teamMode) {
+        var aliveTeams = {};
 
-    for (var i = this.avatars.items.length - 1; i >= 0; i--) {
-        if (this.avatars.items[i].alive) {
-            if (!alive) {
-                alive = true;
-            } else {
-                return;
+        for (var j = this.avatars.items.length - 1; j >= 0; j--) {
+            if (this.avatars.items[j].alive && this.avatars.items[j].team !== null) {
+                aliveTeams[this.avatars.items[j].team] = true;
             }
         }
-    }
 
-    this.endRound();
+        if (Object.keys(aliveTeams).length <= 1) {
+            this.endRound();
+        }
+    } else {
+        var alive = false;
+
+        for (var i = this.avatars.items.length - 1; i >= 0; i--) {
+            if (this.avatars.items[i].alive) {
+                if (!alive) {
+                    alive = true;
+                } else {
+                    return;
+                }
+            }
+        }
+
+        this.endRound();
+    }
 };
 
 /**
@@ -194,21 +240,53 @@ Game.prototype.checkRoundEnd = function()
  */
 Game.prototype.resolveScores = function()
 {
-    var winner;
+    if (this.teamMode) {
+        var winningTeamId = null;
 
-    if (this.avatars.count() === 1) {
-        winner = this.avatars.getFirst();
+        for (var i = this.avatars.items.length - 1; i >= 0; i--) {
+            if (this.avatars.items[i].alive) {
+                winningTeamId = this.avatars.items[i].team;
+                break;
+            }
+        }
+
+        this.roundWinnerTeam = null;
+
+        if (winningTeamId !== null) {
+            var winningTeam = this.teams.getById(winningTeamId);
+
+            if (winningTeam) {
+                var points = Math.max(this.teams.count() - 1, 1);
+                winningTeam.addScore(points);
+                this.roundWinnerTeam = winningTeam;
+
+                for (var j = this.avatars.items.length - 1; j >= 0; j--) {
+                    var teamObj = this.teams.getById(this.avatars.items[j].team);
+                    if (teamObj) {
+                        this.avatars.items[j].setScore(teamObj.score);
+                    }
+                }
+
+                this.roundWinner = this.avatars.match(function () { return this.alive; });
+            }
+        }
     } else {
-        winner = this.avatars.match(function () { return this.alive; });
-    }
+        var winner;
 
-    if (winner) {
-        winner.addScore(Math.max(this.avatars.count() - 1, 1));
-        this.roundWinner = winner;
-    }
+        if (this.avatars.count() === 1) {
+            winner = this.avatars.getFirst();
+        } else {
+            winner = this.avatars.match(function () { return this.alive; });
+        }
 
-    for (var i = this.avatars.items.length - 1; i >= 0; i--) {
-        this.avatars.items[i].resolveScore();
+        if (winner) {
+            winner.addScore(Math.max(this.avatars.count() - 1, 1));
+            this.roundWinner = winner;
+        }
+
+        for (var k = this.avatars.items.length - 1; k >= 0; k--) {
+            this.avatars.items[k].resolveScore();
+        }
     }
 };
 
@@ -241,7 +319,10 @@ Game.prototype.setSize = function()
 Game.prototype.onRoundEnd = function()
 {
     this.resolveScores();
-    this.emit('round:end', {winner: this.roundWinner});
+    this.emit('round:end', {
+        winner: this.roundWinner,
+        winnerTeam: this.roundWinnerTeam
+    });
 };
 
 /**
@@ -254,7 +335,8 @@ Game.prototype.onRoundNew = function()
 
     var avatar, position, i;
 
-    this.roundWinner = null;
+    this.roundWinner     = null;
+    this.roundWinnerTeam = null;
     this.world.clear();
     this.deaths.clear();
     this.bonusStack.clear();
@@ -300,7 +382,9 @@ Game.prototype.onStop = function()
     var won = this.isWon();
 
     if (won) {
-        if (won instanceof Avatar) {
+        if (this.teamMode && won instanceof BaseTeam) {
+            this.gameWinnerTeam = won;
+        } else if (won instanceof Avatar) {
             this.gameWinner = won;
         }
         this.end();
@@ -331,9 +415,14 @@ Game.prototype.end = function()
         this.avatars.clear();
         this.world.clear();
 
+        if (this.teams) {
+            this.teams.clear();
+        }
+
         delete this.world;
         delete this.avatars;
         delete this.deaths;
+        delete this.teams;
         delete this.bonusManager;
         delete this.controller;
     }

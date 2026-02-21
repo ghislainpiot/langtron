@@ -88,9 +88,23 @@ RoundController.prototype.onRoundNew = function(e)
  */
 RoundController.prototype.onRoundEnd = function(e)
 {
-    this.notifier.notifyInactive(this.game.roundWinner ? this.game.roundWinner.name + ' won round!' : 'Round end!');
+    var winnerName;
 
-    this.$scope.winner = this.game.roundWinner ? this.game.roundWinner : false;
+    if (this.game.teamMode && this.game.roundWinnerTeam) {
+        winnerName = this.game.roundWinnerTeam.name;
+        this.$scope.winner = {
+            name: this.game.roundWinnerTeam.name,
+            color: this.game.roundWinnerTeam.color
+        };
+    } else if (this.game.roundWinner) {
+        winnerName = this.game.roundWinner.name;
+        this.$scope.winner = this.game.roundWinner;
+    } else {
+        winnerName = null;
+        this.$scope.winner = false;
+    }
+
+    this.notifier.notifyInactive(winnerName ? winnerName + ' won round!' : 'Round end!');
     this.digestScope();
 
     this.endElement.style.display = 'block';
@@ -104,7 +118,16 @@ RoundController.prototype.onRoundEnd = function(e)
 RoundController.prototype.onEnd = function(e)
 {
     this.notifier.notify('Game over!', null, 'win');
-    this.$scope.winner = this.game.avatars.getFirst();
+
+    if (this.game.teamMode && this.game.roundWinnerTeam) {
+        this.$scope.winner = {
+            name: this.game.roundWinnerTeam.name,
+            color: this.game.roundWinnerTeam.color
+        };
+    } else {
+        this.$scope.winner = this.game.avatars.getFirst();
+    }
+
     this.digestScope();
     this.endElement.style.display = 'block';
 };

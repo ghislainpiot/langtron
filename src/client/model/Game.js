@@ -7,7 +7,13 @@ function Game(room)
 {
     BaseGame.call(this, room);
 
-    this.animations = [];
+    this.animations      = [];
+    this.roundWinnerTeam = null;
+    this.gameWinnerTeam  = null;
+
+    if (this.teamMode) {
+        this.teams = room.teams;
+    }
 
     this.onResize = this.onResize.bind(this);
     this.onDie    = this.onDie.bind(this);

@@ -36,6 +36,10 @@ AvatarBody.prototype.match = function(body)
         return body.num - this.num > this.data.trailLatency;
     }
 
+    if ((body instanceof AvatarBody) && this.data.sameTeam(body.data)) {
+        return false;
+    }
+
     return true;
 };
 

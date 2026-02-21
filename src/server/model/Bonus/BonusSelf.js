@@ -31,6 +31,10 @@ BonusSelf.prototype.affect = 'self';
  */
 BonusSelf.prototype.getTarget = function(avatar, game)
 {
+    if (game.teamMode && avatar.team !== null) {
+        return game.avatars.filter(function () { return this.alive && this.team === avatar.team; }).items;
+    }
+
     return avatar.alive ? avatar : null;
 };
 
@@ -39,17 +43,25 @@ BonusSelf.prototype.getTarget = function(avatar, game)
  */
 BonusSelf.prototype.on = function()
 {
-    if (this.target) {
+    if (Array.isArray(this.target)) {
+        for (var i = this.target.length - 1; i >= 0; i--) {
+            this.target[i].bonusStack.add(this);
+        }
+    } else if (this.target) {
         this.target.bonusStack.add(this);
     }
 };
 
 /**
- * Apply on
+ * Apply off
  */
 BonusSelf.prototype.off = function()
 {
-    if (this.target) {
+    if (Array.isArray(this.target)) {
+        for (var i = this.target.length - 1; i >= 0; i--) {
+            this.target[i].bonusStack.remove(this);
+        }
+    } else if (this.target) {
         this.target.bonusStack.remove(this);
     }
 };
