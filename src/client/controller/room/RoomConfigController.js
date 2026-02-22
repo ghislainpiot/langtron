@@ -156,6 +156,10 @@ RoomConfigController.prototype.setVariable = function(variable)
 RoomConfigController.prototype.setTeamMode = function(enabled)
 {
     if (this.repository.amIMaster()) {
-        this.repository.setConfigTeamMode(enabled);
+        var config = this.config;
+
+        this.repository.setConfigTeamMode(enabled, function (result) {
+            config.setTeamMode(result.teamMode);
+        });
     }
 };
